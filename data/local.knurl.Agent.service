@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=local.knurl.Agent
+Exec=@BIN@ agent
+SystemdService=knurl.service

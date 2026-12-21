@@ -1,0 +1,14 @@
+[Unit]
+Description=Knurl agent for Logitech devices
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=local.knurl.Agent
+ExecStart=@BIN@ agent
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
