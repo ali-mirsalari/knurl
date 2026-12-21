@@ -67,15 +67,21 @@ It talks to your devices directly over Logitech’s HID++ protocol, through a Bo
 
 ## Devices
 
-Knurl works with Logitech devices that speak HID++ 2.0, which covers most current mice and keyboards. It shows only the settings a device reports it supports, so a feature your device lacks simply isn’t shown.
+Knurl works with Logitech devices that speak HID++ 2.0, which covers most mice and keyboards from the last decade. It shows only the settings a device reports it supports, so a feature your device lacks simply isn’t shown.
 
-| | Tested on hardware | Expected to work |
+| | Tested on hardware | Simulated in tests from real device readouts |
 | --- | --- | --- |
-| Mice | MX Master 3S | MX Master 3, MX Anywhere 3/3S, MX Vertical and other HID++ 2.0 mice |
-| Keyboards | MX Keys S | MX Keys, MX Keys Mini, MX Mechanical and other HID++ 2.0 keyboards |
+| Mice | MX Master 3S | MX Master 4, MX Anywhere 3, MX Vertical, Lift, MX Ergo |
+| Keyboards | MX Keys S | MX Keys Mini, K780, K360 |
 | Connection | Logi Bolt receiver | Unifying receiver, Bluetooth |
 
-The MX Master 3 series has its own detailed drawing; other mice show a generic one, and keyboards are drawn from the key layout they report. If you try Knurl with another device, please [report how it went](../../issues), even if everything works.
+Other HID++ 2.0 mice and keyboards should work too: the M-series, Signature, Pop, the K-series and older MX models. Knurl understands every generation of the settings it changes, from the original Fn swap to the newest DPI feature.
+
+**Drawings.** The MX Master 3 and 3S have their own detailed drawing. Other mice get a drawing that shows only the buttons they actually have: thumb wheel, side buttons, wheel mode, tilt, gesture button and haptic panel. Keyboards are drawn full size or compact (MX Keys Mini, Pop Keys and similar) from the key positions they report. A device whose buttons don’t fit a drawing gets a clear list instead.
+
+**Not supported:** very old devices that use the original HID++ 1.0 protocol, and the on-board profiles of gaming mice.
+
+If you try Knurl with another device, please [report how it went](../../issues/new?template=device-report.md), even if everything works.
 
 ## Install
 
