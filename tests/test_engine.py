@@ -36,8 +36,8 @@ class FakeOutput:
 
 
 class Rig:
-    def __init__(self, tmp_path, rival=None, **changes):
-        self.mouse, self.out, self.rival, self.low = FakeMouse(), FakeOutput(), rival, []
+    def __init__(self, tmp_path, rival=None, mouse=None, **changes):
+        self.mouse, self.out, self.rival, self.low = mouse or FakeMouse(), FakeOutput(), rival, []
         data = copy.deepcopy(cfg.EMPTY)
         data.update(changes)
         self.path = tmp_path / "config.json"

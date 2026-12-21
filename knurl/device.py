@@ -7,13 +7,16 @@ from .controls import control_name
 from .hidpp import HidppError, Offline
 
 ROOT, FEATURE_SET, FIRMWARE, NAME, FRIENDLY_NAME = 0x0000, 0x0001, 0x0003, 0x0005, 0x0007
-BATTERY_OLD, BATTERY = 0x1000, 0x1004
+BATTERY_OLD, BATTERY_VOLTAGE, BATTERY = 0x1000, 0x1001, 0x1004
 CHANGE_HOST, HOSTS, BACKLIGHT, REPROG, RECONNECT = 0x1814, 0x1815, 0x1982, 0x1B04, 0x1D4B
 SMART_SHIFT, SMART_SHIFT_2, HIRES, THUMB = 0x2110, 0x2111, 0x2121, 0x2150
-DPI, FN_SWAP, DISABLE_KEYS = 0x2201, 0x40A3, 0x4521
+DPI, DPI_EXT, DISABLE_KEYS = 0x2201, 0x2202, 0x4521
+# Three generations of the Fn row swap: per host (newest), global, and the original.
+FN_SWAP, FN_SWAP_GLOBAL, FN_SWAP_OLD = 0x40A3, 0x40A2, 0x40A0
 
-USED = (FIRMWARE, NAME, FRIENDLY_NAME, BATTERY_OLD, BATTERY, CHANGE_HOST, HOSTS, BACKLIGHT, REPROG,
-        RECONNECT, SMART_SHIFT, SMART_SHIFT_2, HIRES, THUMB, DPI, FN_SWAP, DISABLE_KEYS)
+USED = (FIRMWARE, NAME, FRIENDLY_NAME, BATTERY_OLD, BATTERY_VOLTAGE, BATTERY, CHANGE_HOST, HOSTS, BACKLIGHT,
+        REPROG, RECONNECT, SMART_SHIFT, SMART_SHIFT_2, HIRES, THUMB, DPI, DPI_EXT, FN_SWAP, FN_SWAP_GLOBAL,
+        FN_SWAP_OLD, DISABLE_KEYS)
 LOCK_KEYS = ("Caps Lock", "Num Lock", "Scroll Lock", "Insert", "Super")
 KINDS = {0: "keyboard", 1: "remote", 2: "numpad", 3: "mouse", 4: "touchpad", 5: "trackball"}
 
@@ -55,12 +58,35 @@ def parse_battery(data):
     return {"percent": percent, "charging": status in (1, 2, 3)}
 
 
+# Rechargeable lithium cell: millivolts to percent, between these points.
+VOLTAGE_CURVE = ((4186, 100), (4067, 90), (3989, 80), (3922, 70), (3859, 60), (3811, 50), (3778, 40),
+                 (3751, 30), (3717, 20), (3671, 10), (3646, 5), (3579, 2), (3500, 0))
+
+
+def parse_voltage(data):
+    millivolts, flags = struct.unpack("!HB", bytes(data[:3]))
+    percent = 0
+    if millivolts >= VOLTAGE_CURVE[0][0]:
+        percent = 100
+    else:
+        for (high, p_high), (low, p_low) in zip(VOLTAGE_CURVE, VOLTAGE_CURVE[1:]):
+            if low <= millivolts <= high:
+                percent = round(p_low + (p_high - p_low) * (millivolts - low) / (high - low))
+                break
+    return {"percent": percent, "charging": bool(flags & 0x80)}
+
+
+def parse_old_battery(data):
+    return {"percent": data[0], "charging": data[2] in (1, 2, 3, 4)}
+
+
 class Device:
     def __init__(self, node, index):
         self.node, self.index = node, index
         self.features, self.controls, self.info, self.state = {}, [], {}, {}
         self.key = None
         self.diverted = {}  # cid -> (diverted, raw_xy) as last written by us
+        self._dpi_extra = (False, 0)  # extended DPI: separate Y axis, lift-off distance
 
     # --- requests
 
@@ -103,7 +129,9 @@ class Device:
                 self.controls.append(Control(
                     cid=r[0] << 8 | r[1], divertable=bool(flags & 0x20), raw_xy=bool(extra & 1),
                     is_fn=bool(flags & 0x02), virtual=bool(flags & 0x80), position=r[5]))
-        if self.has(DPI):
+        if self.has(DPI_EXT):
+            self.info["dpi_values"] = self._extended_dpi_list()
+        elif self.has(DPI):
             self.info["dpi_values"] = parse_dpi_list(self.call(DPI, 1, 0)[1:])
         if self.has(HIRES):
             self.info["wheel_multiplier"] = self.call(HIRES, 0)[0] or 1
@@ -113,6 +141,15 @@ class Device:
             mask = self.call(DISABLE_KEYS, 0)[0]
             self.info["lock_keys"] = [k for i, k in enumerate(LOCK_KEYS) if mask >> i & 1]
         self.refresh()
+
+    def _extended_dpi_list(self):
+        """The X-axis DPI list of the extended DPI feature, read a page at a time."""
+        data = b""
+        for page in range(16):
+            data += bytes(self.call(DPI_EXT, 2, 0, 0, page)[3:])
+            if data[-2:] == b"\0\0":
+                break
+        return parse_dpi_list(data)
 
     def _read_name(self):
         if not self.has(NAME):
@@ -130,9 +167,14 @@ class Device:
         if self.has(BATTERY):
             s["battery"] = parse_battery(self.call(BATTERY, 1))
         elif self.has(BATTERY_OLD):
-            r = self.call(BATTERY_OLD, 0)
-            s["battery"] = {"percent": r[0], "charging": r[2] in (1, 2, 3, 4)}
-        if self.has(DPI):
+            s["battery"] = parse_old_battery(self.call(BATTERY_OLD, 0))
+        elif self.has(BATTERY_VOLTAGE):
+            s["battery"] = parse_voltage(self.call(BATTERY_VOLTAGE, 0))
+        if self.has(DPI_EXT):
+            r = self.call(DPI_EXT, 5, 0)
+            s["dpi"] = r[1] << 8 | r[2]
+            self._dpi_extra = (bool(self.call(DPI_EXT, 1, 0)[2] & 1), r[9])  # separate Y axis, lift-off distance
+        elif self.has(DPI):
             r = self.call(DPI, 2, 0)
             s["dpi"] = r[1] << 8 | r[2]
         if self.has(SMART_SHIFT_2, SMART_SHIFT):
@@ -150,6 +192,8 @@ class Device:
             s["backlight_level"] = r[4]
         if self.has(FN_SWAP):
             s["fn_swap"] = bool(self.call(FN_SWAP, 0, self._host())[1])
+        elif self.has(FN_SWAP_GLOBAL, FN_SWAP_OLD):
+            s["fn_swap"] = bool(self.call(self._fn_feature(), 0)[0] & 1)
         if self.has(DISABLE_KEYS):
             mask = self.call(DISABLE_KEYS, 1)[0]
             s["disabled_keys"] = [k for i, k in enumerate(LOCK_KEYS) if mask >> i & 1]
@@ -185,7 +229,12 @@ class Device:
     def _set_dpi(self, value):
         values = self.info.get("dpi_values") or [value]
         value = min(values, key=lambda v: abs(v - value))
-        self.call(DPI, 3, 0, value >> 8, value & 0xFF)
+        if self.has(DPI_EXT):
+            y_axis, lift_off = self._dpi_extra
+            y = (value >> 8, value & 0xFF) if y_axis else (0, 0)
+            self.call(DPI_EXT, 6, 0, value >> 8, value & 0xFF, *y, lift_off)
+        else:
+            self.call(DPI, 3, 0, value >> 8, value & 0xFF)
         self.state["dpi"] = value
 
     def _smart(self, mode, threshold):
@@ -240,8 +289,14 @@ class Device:
     def _set_backlight_level(self, level):
         self._backlight(self.state.get("backlight_mode", "manual"), level)
 
+    def _fn_feature(self):
+        return FN_SWAP_GLOBAL if self.has(FN_SWAP_GLOBAL) else FN_SWAP_OLD
+
     def _set_fn_swap(self, on):
-        self.call(FN_SWAP, 1, self._host(), int(bool(on)))
+        if self.has(FN_SWAP):
+            self.call(FN_SWAP, 1, self._host(), int(bool(on)))
+        else:
+            self.call(self._fn_feature(), 1, int(bool(on)))
         self.state["fn_swap"] = bool(on)
 
     def _set_disabled_keys(self, names):
@@ -287,6 +342,10 @@ class Device:
             return "ratchet", bool(p[0] & 1)
         if feature == BATTERY and event == 0:
             return "battery", parse_battery(p)
+        if feature == BATTERY_OLD and event == 0:
+            return "battery", parse_old_battery(p)
+        if feature == BATTERY_VOLTAGE and event == 0:
+            return "battery", parse_voltage(p)
         if feature == RECONNECT:
             return "reconnected", None
         return None
