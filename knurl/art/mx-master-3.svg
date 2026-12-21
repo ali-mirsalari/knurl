@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="534" height="780" viewBox="280 76 534 780">
+  <!-- Knurl's own illustration of an MX Master 3-series mouse seen from above. The outline and the
+       position of every control follow a top-view product photo; the drawing, shading and texture are
+       original, with no logo or vendor artwork. -->
+  <defs>
+    <path id="outline" d="M314 466 C318.0 441.0 316.7 440.3 320 430 C323.3 419.7 329.3 410.3 334 404 C338.7 397.7 340.7 396.0 348 392 C355.3 388.0 369.0 384.3 378 380 C387.0 375.7 395.7 371.0 402 366 C408.3 361.0 413.0 356.7 416 350 C419.0 343.3 415.7 332.7 420 326 C424.3 319.3 438.0 337.3 442 310 C446.0 282.7 443.0 191.3 444 162 C445.0 132.7 445.7 142.0 448 134 C450.3 126.0 454.3 119.3 458 114 C461.7 108.7 465.7 105.3 470 102 C474.3 98.7 479.0 96.0 484 94 C489.0 92.0 494.0 90.7 500 90 C506.0 89.3 503.7 88.0 520 90 C536.3 92.0 584.3 97.7 598 102 C611.7 106.3 600.7 114.0 602 116 C603.3 118.0 605.3 116.0 606 114 C606.7 112.0 597.3 103.7 606 104 C614.7 104.3 640.0 111.0 658 116 C676.0 121.0 700.7 129.0 714 134 C727.3 139.0 733.0 143.0 738 146 C743.0 149.0 743.0 149.0 744 152 C745.0 155.0 743.3 160.3 744 164 C744.7 167.7 747.0 175.0 748 174 C749.0 173.0 749.3 160.3 750 158 C750.7 155.7 749.3 154.3 752 160 C754.7 165.7 763.0 182.7 766 192 C769.0 201.3 767.7 178.0 770 216 C772.3 254.0 776.7 374.7 780 420 C783.3 465.3 787.3 464.3 790 488 C792.7 511.7 795.3 535.7 796 562 C796.7 588.3 796.7 621.7 794 646 C791.3 670.3 786.7 689.7 780 708 C773.3 726.3 765.0 741.3 754 756 C743.0 770.7 728.3 785.0 714 796 C699.7 807.0 683.3 815.7 668 822 C652.7 828.3 636.3 832.0 622 834 C607.7 836.0 592.3 834.7 582 834 C571.7 833.3 573.7 834.3 560 830 C546.3 825.7 530.0 823.7 500 808 C470.0 792.3 407.7 753.7 380 736 C352.3 718.3 344.3 710.3 334 702 C323.7 693.7 323.7 693.7 318 686 C312.3 678.3 303.7 664.0 300 656 C296.3 648.0 296.7 650.7 296 638 C295.3 625.3 293.0 608.7 296 580 C299.0 551.3 310.0 491.0 314 466 Z"/>
+    <clipPath id="c-out"><use href="#outline"/></clipPath>
+    <clipPath id="c-top"><use href="#outline" transform="translate(16 6) scale(0.972)"/></clipPath>
+    <clipPath id="c-texture"><path d="M280 370 L446 380 L452 592 C512 700 640 770 820 650 L820 860 L280 860 Z"/></clipPath>
+    <linearGradient id="g-wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34363b"/><stop offset="0.6" stop-color="#4b4d53"/><stop offset="1" stop-color="#5e6066"/>
+    </linearGradient>
+    <linearGradient id="g-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b3d42"/><stop offset="0.45" stop-color="#2b2c30"/><stop offset="1" stop-color="#1f2023"/>
+    </linearGradient>
+    <linearGradient id="g-steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5d6067"/><stop offset="0.35" stop-color="#f0f1f4"/><stop offset="0.6" stop-color="#b9bcc2"/><stop offset="1" stop-color="#43464c"/>
+    </linearGradient>
+    <linearGradient id="g-key" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a3d43"/><stop offset="1" stop-color="#222327"/>
+    </linearGradient>
+    <pattern id="p-grooves" width="60" height="4.5" patternUnits="userSpaceOnUse"><rect width="60" height="1.6" fill="#000" opacity="0.36"/></pattern>
+    <filter id="b3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="b10" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="b22" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+
+  <!-- shadow on the desk -->
+  <use href="#outline" transform="translate(4 14)" fill="#000" opacity="0.3" filter="url(#b22)"/>
+  <!-- the side wall, seen along the right and back edges -->
+  <use href="#outline" fill="url(#g-wall)"/>
+  <use href="#outline" fill="none" stroke="#18191c" stroke-width="2"/>
+
+  <!-- top surface -->
+  <g clip-path="url(#c-top)">
+    <rect x="280" y="76" width="540" height="790" fill="url(#g-top)"/>
+    <ellipse cx="690" cy="560" rx="110" ry="230" fill="#fff" opacity="0.07" filter="url(#b22)"/>
+    <ellipse cx="560" cy="140" rx="170" ry="50" fill="#fff" opacity="0.06" filter="url(#b10)"/>
+    <!-- wave texture over the thumb rest and the lower palm -->
+    <g clip-path="url(#c-texture)" fill="none" stroke="#fff" stroke-opacity="0.05" stroke-width="5"><circle cx="840" cy="300" r="330"/><circle cx="840" cy="300" r="343"/><circle cx="840" cy="300" r="356"/><circle cx="840" cy="300" r="369"/><circle cx="840" cy="300" r="382"/><circle cx="840" cy="300" r="395"/><circle cx="840" cy="300" r="408"/><circle cx="840" cy="300" r="421"/><circle cx="840" cy="300" r="434"/><circle cx="840" cy="300" r="447"/><circle cx="840" cy="300" r="460"/><circle cx="840" cy="300" r="473"/><circle cx="840" cy="300" r="486"/><circle cx="840" cy="300" r="499"/><circle cx="840" cy="300" r="512"/><circle cx="840" cy="300" r="525"/><circle cx="840" cy="300" r="538"/><circle cx="840" cy="300" r="551"/><circle cx="840" cy="300" r="564"/><circle cx="840" cy="300" r="577"/><circle cx="840" cy="300" r="590"/><circle cx="840" cy="300" r="603"/><circle cx="840" cy="300" r="616"/><circle cx="840" cy="300" r="629"/><circle cx="840" cy="300" r="642"/><circle cx="840" cy="300" r="655"/></g>
+    <!-- sculpted crease from the side buttons to the back -->
+    <path d="M450 596 C500 690 580 780 640 846" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="8" filter="url(#b3)"/>
+    <path d="M446 600 C494 690 572 778 632 846" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="2" filter="url(#b3)"/>
+    <use href="#outline" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="26" filter="url(#b22)"/>
+
+    <!-- main buttons: seams and the channel between them -->
+    <path d="M562 302 H648 V350 C640 380 640 396 632 400 L582 400 C574 396 570 380 562 352 Z" fill="#000" opacity="0.14"/>
+    <g fill="none" stroke="#0c0d0f" stroke-opacity="0.85" stroke-width="2.2">
+      <path d="M440 388 C480 376 524 362 562 352"/>
+      <path d="M562 162 V352"/>
+      <path d="M648 162 V350 C676 366 712 384 756 400"/>
+      <path d="M752 128 C754 220 756 320 756 400"/>
+      <path d="M600 88 V160"/>
+    </g>
+    <g fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="1.4">
+      <path d="M440 391 C480 379 524 365 562 355"/>
+      <path d="M649 353 C677 369 713 387 757 403"/>
+    </g>
+    <!-- scroll wheel recess and its two-part wheel -->
+    <rect x="563" y="162" width="86" height="150" rx="10" fill="#111214"/>
+    <rect x="580" y="186" width="50" height="108" rx="12" fill="url(#g-steel)"/>
+    <rect x="580" y="186" width="50" height="108" rx="12" fill="url(#p-grooves)"/>
+    <rect x="603" y="186" width="4" height="108" fill="#1a1b1e" opacity="0.8"/>
+    <rect x="580" y="186" width="50" height="108" rx="12" fill="none" stroke="#000" stroke-opacity="0.45"/>
+    <!-- mode shift button -->
+    <rect x="589" y="348" width="36" height="52" rx="8" fill="#141518"/>
+    <rect x="592" y="351" width="30" height="46" rx="6" fill="url(#g-key)"/>
+    <!-- status light on the thumb rest -->
+    <rect x="327" y="508" width="7" height="30" rx="3.5" fill="#0d0e10"/>
+  </g>
+
+  <!-- thumb wheel and side buttons, where the thumb rest meets the body -->
+  <rect x="412" y="390" width="40" height="108" rx="14" fill="#101113"/>
+  <rect x="418" y="396" width="28" height="94" rx="10" fill="url(#g-steel)"/>
+  <rect x="418" y="396" width="28" height="94" rx="10" fill="url(#p-grooves)"/>
+  <rect x="418" y="441" width="28" height="4" fill="#1a1b1e" opacity="0.8"/>
+  <path d="M420 500 C428 496 440 496 448 500 L448 588 C444 598 428 598 420 590 Z" fill="#141518"/>
+  <path d="M423 504 H446 V542 H423 Z M423 547 H446 V586 C440 592 430 592 423 586 Z" fill="url(#g-key)"/>
+  <path d="M426 508 V538 M426 551 V582" stroke="#fff" stroke-opacity="0.14" stroke-width="1.6" stroke-linecap="round"/>
+</svg>
