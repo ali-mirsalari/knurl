@@ -1,15 +1,24 @@
-"""An original drawing of a full-size low-profile keyboard, laid out like the MX Keys S
-(Esc, F1-F12 and Volume up across the top; Easy-Switch keys above the arrow
-block; four app keys above the number pad), and the icon set for its keys."""
+"""Original drawings of low-profile keyboards, and the icon set for their keys.
+
+Full size is laid out like the MX Keys S: Esc, F1-F12 and Volume up across the
+top, Easy-Switch keys above the arrow block, four app keys above the number pad.
+Compact (MX Keys Mini, K380, Pop Keys and similar) has no number pad or
+navigation block: up to fourteen keys follow Esc, and the arrows sit in the
+bottom right corner."""
 
 import math
+import re
 
 # Key slots that programmable controls can occupy.
 F_KEYS = 13      # F1-F12, then the key right of F12
 PAD_KEYS = 4     # above the number pad
 SWITCH_KEYS = 3  # Easy-Switch, above the arrow block
 
+COMPACT_KEYS = 14  # keys right of Esc on a compact keyboard
+COMPACT = re.compile(r"\bmini\b|\bK3[789]0\b|\bK480\b|pop keys|keys-to-go", re.I)
+
 MAIN_W, NAV_X, PAD_X, WIDTH_U = 15.0, 15.3, 18.6, 22.6
+WIDTHS = {"full": WIDTH_U, "compact": MAIN_W}
 TOP_H, ROW_Y = 0.86, 1.0  # the function row is shorter than the rest
 HEIGHT_U = ROW_Y + 5 + 0.1
 
@@ -18,14 +27,24 @@ ICONS = {
     "0x0103": "dictation", "0x0108": "emoji", "0x011c": "mic-off", "0x00e4": "previous", "0x00e5": "play",
     "0x00e6": "next", "0x00e7": "mute", "0x00e8": "volume-down", "0x00e9": "volume-up",
     "0x000a": "calculator", "0x010a": "screenshot", "0x00ea": "menu", "0x006f": "lock",
+    "0x00d1": "computer", "0x00d2": "computer", "0x00d3": "computer", "0x00c2": "lock",
+    "0x0005": "next", "0x0006": "previous", "0x0003": "mute", "0x00bf": "screenshot",
 }
 
 
-def slots_for(controls):
-    """Where each programmable key is: ('f', 1-13) or ('pad', 0-3).
+def layout_for(name):
+    return "compact" if COMPACT.search(name or "") else "full"
 
-    The keyboard reports F-row positions 1-12 itself. Of the others, the last
-    four are the keys above the number pad and any before them follow F12."""
+
+def slots_for(controls, layout="full"):
+    """Where each programmable key is: ('f', 1-14) or ('pad', 0-3).
+
+    Full size: the keyboard reports F-row positions 1-12 itself. Of the others,
+    the last four are the keys above the number pad and any before them follow
+    F12. Compact: every key along the top reports its position, 1-14; keys
+    without one have no place on the drawing."""
+    if layout == "compact":
+        return {c["key"]: ("f", c["position"]) for c in controls if 1 <= c.get("position", 0) <= COMPACT_KEYS}
     slots, rest = {}, []
     for c in controls:
         if 1 <= c.get("position", 0) <= 12:
@@ -40,8 +59,10 @@ def slots_for(controls):
     return slots
 
 
-def keys():
+def keys(layout="full"):
     """Every key as (x, y, w, h, legend, slot), in key units."""
+    if layout == "compact":
+        return _compact_keys()
     out = [(0, 0, 1.5, TOP_H, "esc", None)]
     step = (MAIN_W - 1.5) / F_KEYS
     out += [(1.5 + i * step, 0, step, TOP_H, "", ("f", i + 1)) for i in range(F_KEYS)]
@@ -69,6 +90,30 @@ def keys():
            (0, 3, 1, 1, "1"), (1, 3, 1, 1, "2"), (2, 3, 1, 1, "3"), (3, 3, 1, 2, "enter"),
            (0, 4, 2, 1, "0"), (2, 4, 1, 1, ".")]
     out += [(PAD_X + x, ROW_Y + y, w, h, legend, None) for x, y, w, h, legend in pad]
+    return out
+
+
+def _compact_keys():
+    step = (MAIN_W - 1.0) / COMPACT_KEYS
+    out = [(0, 0, 1.0, TOP_H, "esc", None)]
+    out += [(1.0 + i * step, 0, step, TOP_H, "", ("f", i + 1)) for i in range(COMPACT_KEYS)]
+    rows = [
+        [("~", 1)] + [(c, 1) for c in "1234567890-="] + [("backspace", 2)],
+        [("tab", 1.5)] + [(c, 1) for c in "QWERTYUIOP[]"] + [("\\", 1.5)],
+        [("caps lock", 1.75)] + [(c, 1) for c in "ASDFGHJKL;'"] + [("enter", 2.25)],
+        [("shift", 2.25)] + [(c, 1) for c in "ZXCVBNM,./"] + [("shift", 2.75)],
+        [("fn", 1), ("ctrl", 1), ("super", 1), ("alt", 1.25), ("", 5.5), ("alt", 1.25), ("ctrl", 1)],
+    ]
+    for r, row in enumerate(rows):
+        x = 0
+        for legend, width in row:
+            out.append((x, ROW_Y + r, width, 1, legend, None))
+            x += width
+    arrows = MAIN_W - 3  # left, up over down, right: the last three columns of the bottom row
+    out.append((arrows, ROW_Y + 4, 1, 1, "@left", None))
+    out.append((arrows + 1, ROW_Y + 4, 1, 0.5, "@up", None))
+    out.append((arrows + 1, ROW_Y + 4.5, 1, 0.5, "@down", None))
+    out.append((arrows + 2, ROW_Y + 4, 1, 1, "@right", None))
     return out
 
 
@@ -256,4 +301,7 @@ def draw_icon(ctx, name, cx, cy, s):
         ctx.line_to(cx + 0.14 * s, cy + 0.1 * s)
         _rounded(ctx, cx + 0.2 * s, cy - 0.18 * s, 0.12 * s, 0.24 * s, 0.03 * s)
         ctx.stroke()
+    elif name == "dot":  # a programmable key with no icon of its own
+        ctx.arc(cx, cy, 0.09 * s, 0, math.tau)
+        ctx.fill()
     ctx.restore()

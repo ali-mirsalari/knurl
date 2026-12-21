@@ -48,8 +48,12 @@ def ink(widget, alpha):
 class Picture:
     """An SVG drawing that can be painted at any size."""
 
-    def __init__(self, path):
-        self.svg = Rsvg.Handle.new_from_file(path)
+    def __init__(self, source):
+        """`source` is a file path, or the SVG text itself."""
+        if source.lstrip().startswith("<svg"):
+            self.svg = Rsvg.Handle.new_from_data(source.encode())
+        else:
+            self.svg = Rsvg.Handle.new_from_file(source)
         ok, width, height = self.svg.get_intrinsic_size_in_pixels()
         if not ok:  # no width and height: fall back to the viewBox
             _w, _h, has_box, box = self.svg.get_intrinsic_dimensions()
@@ -205,13 +209,14 @@ class DeviceStage(Stage):
 class KeyboardStage(Stage):
     """The whole keyboard on top; below it, every programmable key with its action."""
 
-    def __init__(self, parts, describe, on_select, controls):
+    def __init__(self, parts, describe, on_select, controls, layout="full"):
         super().__init__(parts, describe, on_select)
         self.area.set_content_width(560)
         self.area.set_content_height(420)
-        self.slots = kb.slots_for(controls)
+        self.slots = kb.slots_for(controls, layout)
         self.by_slot = {slot: key for key, slot in self.slots.items()}
-        self.keys = kb.keys()
+        self.keys = kb.keys(layout)
+        self.width_u = kb.WIDTHS[layout]
         self.custom = set()
         for key, name in parts:
             button = Gtk.Button(css_classes=["cap"])
@@ -238,8 +243,9 @@ class KeyboardStage(Stage):
         super().sync()
 
     def _layout(self, w, _h):
-        unit = (w - 64) / (kb.WIDTH_U + 0.8)
-        return unit, (w - kb.WIDTH_U * unit) / 2, 28 + 0.55 * unit
+        # A compact keyboard is drawn at most a little larger than a full-size one, not stretched to fill.
+        unit = min((w - 64) / (self.width_u + 0.8), (w - 64) / (kb.WIDTH_U + 0.8) * 1.25)
+        return unit, (w - self.width_u * unit) / 2, 28 + 0.55 * unit
 
     def _position(self, _overlay, child, rect):
         unit, ox, oy = self._layout(self.get_width(), self.get_height())
@@ -259,7 +265,7 @@ class KeyboardStage(Stage):
     def draw(self, ctx, w, h):
         unit, ox, oy = self._layout(w, h)
         # Body: a graphite slab on the desk, with a raised strip along the back.
-        bx, by, bw, bh = ox - 0.4 * unit, oy - 0.55 * unit, (kb.WIDTH_U + 0.8) * unit, (kb.HEIGHT_U + 0.75) * unit
+        bx, by, bw, bh = ox - 0.4 * unit, oy - 0.55 * unit, (self.width_u + 0.8) * unit, (kb.HEIGHT_U + 0.75) * unit
         r = 0.45 * unit
         if Adw.StyleManager.get_default().get_dark():
             glow = cairo.RadialGradient(w / 2, by + bh / 2, 0, w / 2, by + bh / 2, bw * 0.6)
@@ -349,7 +355,7 @@ class KeyboardStage(Stage):
             if key is not None:
                 color = accent() if active or key in self.custom else (0.9, 0.91, 0.93)
                 ctx.set_source_rgb(*color)
-                kb.draw_icon(ctx, kb.ICONS.get(key, "menu"), kx + cw / 2, ky + ch * 0.46, min(cw * 0.72, ch * 0.66))
+                kb.draw_icon(ctx, kb.ICONS.get(key, "dot"), kx + cw / 2, ky + ch * 0.46, min(cw * 0.72, ch * 0.66))
                 if slot[0] == "f" and slot[1] <= 12:
                     self._f_label(ctx, slot[1], kx, ky, cw, ch, unit)
             elif slot and slot[0] == "switch":

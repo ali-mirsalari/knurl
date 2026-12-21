@@ -23,9 +23,9 @@ from .client import Client  # noqa: E402
 from .controls import PSEUDO  # noqa: E402
 from .editor import AppDialog, app_icons, confirm, row, text_dialog  # noqa: E402
 from .inspector import Inspector, LibraryDialog, Target, action_icon  # noqa: E402
-from .models import mouse_model  # noqa: E402
+from .models import mouse_drawing  # noqa: E402
 from .ring_stage import RingStage  # noqa: E402
-from .keyboard import slots_for as keyboard_slots  # noqa: E402
+from .keyboard import layout_for, slots_for as keyboard_slots  # noqa: E402
 from .stage import Battery, DeviceStage, KeyboardStage, PartList, Picture, Thumb  # noqa: E402
 from .theme import icon  # noqa: E402
 
@@ -302,7 +302,7 @@ class Window(Adw.ApplicationWindow):
         self.sidebar.append(item)
 
     def _thumb(self, name, kind):
-        model = kind != "keyboard" and mouse_model(name)
+        model = mouse_drawing({"name": name, "kind": kind})
         return Thumb(kind, Picture(model[0]) if model else None)
 
     def _side_row(self, key, name, symbol, device_key=None, kind=None):
@@ -508,7 +508,7 @@ class Window(Adw.ApplicationWindow):
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20, width_request=280, margin_start=24,
                          margin_top=20, margin_bottom=24, valign=Gtk.Align.START, hexpand=False,
                          css_classes=["device-column"])
-        model = device["kind"] != "keyboard" and mouse_model(device["name"])
+        model = mouse_drawing(device)
         if model:
             picture = Picture(model[0])
             area = Gtk.DrawingArea(content_width=280, content_height=300)
@@ -519,8 +519,10 @@ class Window(Adw.ApplicationWindow):
                 picture.paint(ctx, (w - pw * scale) / 2, 0, pw * scale, ph * scale)
             area.set_draw_func(draw)
             column.append(area)
-        elif device["kind"] == "keyboard" and len(keyboard_slots(device["controls"])) == len(device["controls"]):
-            art = KeyboardStage([], lambda _k: ("", False), lambda _k: None, device["controls"])
+        elif device["kind"] == "keyboard" and len(keyboard_slots(device["controls"], layout_for(device["name"]))) \
+                == len(device["controls"]):
+            art = KeyboardStage([], lambda _k: ("", False), lambda _k: None, device["controls"],
+                                layout_for(device["name"]))
             art.set_size_request(280, 124)
             art.set_vexpand(False)
             art.set_can_target(False)
@@ -695,11 +697,12 @@ class Window(Adw.ApplicationWindow):
 
     def _stage(self, device, parts, text, select):
         keys = [k for k, _n in parts]
-        model = device["kind"] != "keyboard" and mouse_model(device["name"])
+        model = mouse_drawing(device)
         if model and all(k in model[1] for k in keys):
             return DeviceStage(parts, text, select, Picture(model[0]), model[1])
-        if device["kind"] == "keyboard" and len(keyboard_slots(device["controls"])) == len(keys):
-            return KeyboardStage(parts, text, select, device["controls"])
+        layout = layout_for(device["name"])
+        if device["kind"] == "keyboard" and len(keyboard_slots(device["controls"], layout)) == len(keys):
+            return KeyboardStage(parts, text, select, device["controls"], layout)
         return PartList(parts, text, select)
 
     def _scope_bar(self):

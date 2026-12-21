@@ -105,3 +105,39 @@ def test_every_section_has_a_guide():
         title, intro, steps, example = guides.guide_for(selected, tab, kind)
         assert title and intro and steps and example
     assert guides.numbered("sequences", None, None) and not guides.numbered("device:m", "settings", "mouse")
+
+
+def test_compact_keyboards_use_their_reported_positions():
+    from knurl.keyboard import layout_for
+    assert layout_for("MX Keys Mini") == layout_for("Logi POP Keys") == "compact"
+    assert layout_for("MX Keys S") == layout_for("Wireless Multi-Device Keyboard K780") == "full"
+    controls = [{"key": f"k{i}", "position": i} for i in range(1, 15)]
+    slots = keyboard_slots(controls, "compact")
+    assert slots["k1"] == ("f", 1) and slots["k14"] == ("f", 14)
+    drawn = [k[5] for k in key_rects("compact") if k[5]]
+    assert set(slots.values()) <= set(drawn) and len(drawn) == len(set(drawn))
+    # no key sticks out of the drawing or overlaps the next one in its row
+    rows = {}
+    for x, y, w, h, *_ in key_rects("compact"):
+        assert x + w <= 15.0 + 1e-9
+        rows.setdefault(y, []).append((x, x + w))
+    for spans in rows.values():
+        spans.sort()
+        assert all(a[1] <= b[0] + 1e-9 for a, b in zip(spans, spans[1:]))
+    # a key with no position has no place on a compact keyboard, so the page lists keys instead
+    assert len(keyboard_slots(controls + [{"key": "extra", "position": 0}], "compact")) == 14
+
+
+def test_generic_mouse_draws_only_the_parts_a_mouse_has():
+    from knurl.models import mouse_drawing
+    svg, spots = mouse_drawing({"name": "MX Anywhere 3", "kind": "mouse", "thumb_wheel": False,
+                                "controls": [{"key": k} for k in ("0x0052", "0x0053", "0x0056", "0x00c4")]})
+    assert set(spots) == {"0x0052", "0x0053", "0x0056", "0x00c4"} and svg.startswith("<svg")
+    assert "url(#p-grooves-v)" not in svg.split("</defs>")[1]  # no thumb wheel drawn
+    svg, spots = mouse_drawing({"name": "MX Master 4", "kind": "mouse", "thumb_wheel": True,
+                                "controls": [{"key": k} for k in ("0x0052", "0x00c3", "0x01a0")]})
+    assert {"thumb_up", "thumb_down", "0x01a0", "0x00c3"} <= set(spots)
+    assert all(0 < x < 1 and 0 < y < 1 for x, y, _s in spots.values())
+    assert mouse_drawing({"name": "MX Master 3S", "kind": "mouse", "controls": []})[0].endswith("mx-master-3.svg")
+    assert mouse_drawing({"name": "Odd", "kind": "mouse", "controls": [{"key": "0x0999"}]}) is None  # unknown part
+    assert mouse_drawing({"name": "MX Ergo", "kind": "trackball", "controls": []}) is None

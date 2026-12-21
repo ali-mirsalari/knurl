@@ -110,6 +110,18 @@ def script():
     shot(w,'d-narrow-open'); w.set_default_size(440,700); yield 900
     sp=find(w,Adw.OverlaySplitView)[0]; shot(w,'d-phone-open'); sp.set_show_sidebar(False); yield 600
     print('min width got',w.get_width()); shot(w,'d-phone')
+    # other models: the generic mouse drawing, the compact keyboard, and the plain list when nothing fits
+    def dev(key,name,kind,ctl,**extra): return {"key":key,"online":True,"name":name,"kind":kind,"firmware":"","thumb_wheel":False,"controls":ctl,
+        "state":{"battery":{"percent":70,"charging":False},"hosts":hosts},**extra}
+    others=[dev("m4","MX Master 4","mouse",[C(f"0x{x:04x}",CONTROLS[x],True) for x in (0x52,0x53,0x56,0xc3,0xc4,0x1a0)],thumb_wheel=True,dpi_values=[400,800,1600]),
+        dev("a3","MX Anywhere 3","mouse",[C(f"0x{x:04x}",CONTROLS[x],True) for x in (0x52,0x53,0x56,0xc4)]),
+        dev("mini","MX Keys Mini","keyboard",[{**C(f"0x{x:04x}",CONTROLS.get(x,"Delete"),False),"position":i+1} for i,x in enumerate((0xd1,0xd2,0xd3,0xe2,0xe3,0x103,0x108,0x10a,0x11c,0xe5,0xe7,0xe8,0xe9,0x117))]),
+        dev("k380","Bluetooth Multi-Device Keyboard K380","keyboard",[{**C(f"0x{x:04x}",CONTROLS[x],False),"position":p} for x,p in ((0xd5,4),(0xba,5),(0xd6,6),(0xbd,7),(0x06,8),(0xe5,9),(0x05,10),(0x03,11),(0xe8,12),(0xe9,0),(0xbe,0),(0xc2,0))])]
+    w.set_default_size(1320,820); c.s["devices"]+=others; c.changed(); yield 900
+    for d in others:
+        go("device:"+d["key"],"bindings"); yield 700
+        shot(w,"m-"+d["key"])
+    c.s["devices"]=c.s["devices"][:2]; c.changed(); yield 300
     c.s["rival"]="Solaar"; mouse["online"]=False; w.set_default_size(1320,820); c.changed(); yield 700
     shot(w,'d-offline')
     # The service stops (for example Quit in the tray): the window starts it and comes back by itself.
