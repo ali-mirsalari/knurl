@@ -104,10 +104,9 @@ Knurl needs Python 3.11+, GTK 4 and libadwaita 1.7 or newer.
 git clone https://github.com/ali-mirsalari/knurl.git
 cd knurl
 ./install.sh
-systemctl --user enable knurl.service   # start the background service at login
 ```
 
-`install.sh` writes only to your home folder.
+`install.sh` writes only to your home folder. From the next login on, Knurl starts quietly in the system tray and applies your settings; its window opens only when you click the tray icon or open Knurl from the app menu.
 
 ### 3. System parts (once)
 

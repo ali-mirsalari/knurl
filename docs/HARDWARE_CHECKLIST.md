@@ -14,7 +14,7 @@ shows the devices as connected.
 ## Install and system parts
 
 - [ ] `./install.sh` finishes, Knurl opens from the app launcher, and after logging in again
-      `knurl.service` is running.
+      `knurl.service` is running, the tray icon is in the panel and no window opens.
 - [ ] With the system parts not installed (`sudo ./install-system.sh --uninstall`), General >
       Background service > System parts > Install… opens the desktop's password dialog and
       installs them. The row hides once nothing is missing.

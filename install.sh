@@ -47,6 +47,8 @@ put local.knurl.Agent.service "$data/dbus-1/services/local.knurl.Agent.service"
 put local.knurl.App.desktop "$data/applications/local.knurl.App.desktop"
 put local.knurl.App.svg "$data/icons/hicolor/scalable/apps/local.knurl.App.svg"
 systemctl --user daemon-reload
+# Start at login: the background service and its tray icon, never the window.
+systemctl --user enable --quiet knurl.service
 # Start the background service with the new code, also when it was stopped.
 systemctl --user restart knurl.service
 if $window_open; then
@@ -56,7 +58,7 @@ if $window_open; then
 else
     echo "Installed. Open Knurl from your app menu, or run: knurl"
 fi
-echo "To start it at login: systemctl --user enable knurl.service"
+echo "Knurl starts at login in the system tray. Its window opens only when you click the tray icon or open Knurl."
 if [ ! -f /etc/udev/rules.d/70-knurl.rules ] ||
     { [ ! -f /usr/lib/systemd/system-sleep/50-knurl-bolt-wake ] && grep -qsx 'c548' /sys/bus/usb/devices/*/idProduct; }; then
     echo "Once, for device access and the Bolt keyboard sleep fix: sudo $here/install-system.sh"
