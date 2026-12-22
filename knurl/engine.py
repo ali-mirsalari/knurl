@@ -64,35 +64,56 @@ class Gesture:
     """Decides between a tap and a swipe while a button is held.
 
     Nothing happens while the hand moves: the action runs once, when the
-    button is released, from the whole movement. That reads intent instead of
-    reacting to the first few millimetres. The distance is measured on the
-    desk, not in sensor counts, so a swipe feels the same at any DPI.
+    button is released. The direction comes from the farthest point the hand
+    reached, not from where it stopped. A flick usually comes back, often past
+    where it began, before the button is let go: judged by the end point, a
+    left swipe would read as right, tap or up. The mouse also tends to report
+    the press late and send the movement so far as one large first report,
+    so the speed of each stroke cannot tell a flick from its return.
+    The distance is measured on the desk, not in sensor counts, so a swipe
+    feels the same at any DPI.
     """
 
     def __init__(self, dpi=1000, mm=GESTURE_MM):
         self.x = self.y = 0
-        self.distance, self.fired = max(40.0, (dpi or 1000) * mm / 25.4), False
+        self.peak, self.moves, self.start = (0, 0), 0, time.monotonic()
+        self.counts_per_mm = (dpi or 1000) / 25.4
+        self.distance, self.fired = max(40.0, self.counts_per_mm * mm), False
         self.slack = self.distance * TAP_SLACK_MM / mm
+        self.result = None
 
     def move(self, dx, dy):
         self.x, self.y = self.x + dx, self.y + dy
+        self.moves += 1
+        if self.x * self.x + self.y * self.y > self.peak[0] ** 2 + self.peak[1] ** 2:
+            self.peak = (self.x, self.y)
 
     def finish(self):
         """On release: the swipe if it went far enough, "tap" if the hand stayed still, else None."""
         if self.fired:
             return None
         self.fired = True
-        major, minor = sorted((abs(self.x), abs(self.y)), reverse=True)
+        self.result = self._decide()
+        return self.result
+
+    def _decide(self):
+        px, py = self.peak
+        major, minor = sorted((abs(px), abs(py)), reverse=True)
         if major >= self.distance:
             if minor > major * 0.85:
                 return None  # a true diagonal: neither direction was meant
-            return self._direction()
+            if abs(px) >= abs(py):
+                return "right" if px > 0 else "left"
+            return "down" if py > 0 else "up"
         return "tap" if major <= self.slack else None
 
-    def _direction(self):
-        if abs(self.x) >= abs(self.y):
-            return "right" if self.x > 0 else "left"
-        return "down" if self.y > 0 else "up"
+    def describe(self):
+        """One line for the log: the movement in mm and what it was read as."""
+        mm = lambda v: v / self.counts_per_mm  # noqa: E731
+        return (f"peak ({mm(self.peak[0]):+.1f}, {mm(self.peak[1]):+.1f}) mm, "
+                f"end ({mm(self.x):+.1f}, {mm(self.y):+.1f}) mm, {self.moves} moves, "
+                f"{(time.monotonic() - self.start) * 1000:.0f} ms, need {mm(self.distance):.1f} mm "
+                f"-> {self.result or 'nothing'}")
 
 
 class Session:
@@ -370,6 +391,8 @@ class Engine:
             self.runner.release(session.held.pop(cid, []))
             gesture = session.gestures.pop(cid, None)
             ending = gesture and gesture.finish()
+            if gesture:
+                log.info("gesture 0x%04x: %s", cid, gesture.describe())
             if ending:
                 self._swipe(session, cid, ending)
         session.pressed = now

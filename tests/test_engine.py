@@ -174,6 +174,38 @@ def test_slanted_swipe_counts_but_true_diagonal_does_not():
     assert slanted.finish() == "left" and diagonal.finish() is None
 
 
+def test_direction_comes_from_the_farthest_point_not_the_end():
+    # Left 6 mm, then the hand drifts back and up before the button is let go:
+    # the end point (-20, -160) leans up, but the swipe was to the left.
+    back = Gesture(dpi=1000, mm=3)
+    for dx, dy in [(-120, -10), (-120, -20), (110, -60), (110, -70)]:
+        back.move(dx, dy)
+    assert back.finish() == "left"
+    # A jolt while letting go of the button does not change the direction either.
+    jolt = Gesture(dpi=1000, mm=3)
+    for dx, dy in [(0, -90), (0, -90), (-20, 60)]:
+        jolt.move(dx, dy)
+    assert jolt.finish() == "up"
+
+
+def test_flick_that_comes_back_past_the_start_keeps_its_direction():
+    # Recorded from an MX Master 3S at 1000 DPI: the flick arrives as one report
+    # of 11.3 mm to the left, then the hand drifts back 15.2 mm before letting go.
+    g = Gesture(dpi=1000, mm=3)
+    g.move(-445, -35)
+    for _ in range(26):
+        g.move(23, 1)
+    assert g.finish() == "left"
+
+
+def test_gesture_describes_itself_in_mm():
+    g = Gesture(dpi=2540, mm=3)  # 100 counts per mm
+    g.move(-640, 0)
+    g.finish()
+    line = g.describe()
+    assert "peak (-6.4, +0.0) mm" in line and line.endswith("-> left")
+
+
 def test_desktop_scroll_factor(tmp_path):
     from knurl.engine import desktop_scroll_factor
     rc = tmp_path / "kcminputrc"
