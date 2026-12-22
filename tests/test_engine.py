@@ -131,8 +131,10 @@ def test_unplug_releases_held_keys(rig):
     wait(lambda: r.engine.sessions)
 
 
-@pytest.mark.parametrize("moves,expected", [([], "KEY_T"), ([(200, 3), (200, 3)], "KEY_R"),
-                                                    ([(0, -200), (0, -200)], "KEY_U")])
+# The first report after a press carries movement from before it, like the real mouse.
+@pytest.mark.parametrize("moves,expected", [([], "KEY_T"), ([(0, 0), (200, 3), (200, 3)], "KEY_R"),
+                                            ([(0, 0), (0, -200), (0, -200)], "KEY_U"),
+                                            ([(-500, 0), (200, 3), (200, 3)], "KEY_R")])
 def test_gestures(rig, moves, expected):
     key = lambda k: {"type": "keys", "keys": [k]}  # noqa: E731
     r = rig(profiles=[profile({"0x00c3": {"type": "gesture", "gestures": {
@@ -146,8 +148,15 @@ def test_gestures(rig, moves, expected):
     assert r.out.log[0] == ((expected,), True)
 
 
+def pressed(**kwargs):
+    """A gesture after the mouse's first report, which carries movement from before the press."""
+    g = Gesture(**kwargs)
+    g.move(0, 0)
+    return g
+
+
 def test_gesture_acts_on_release_only():
-    g = Gesture(dpi=1000, mm=8)  # 8 mm is 315 counts
+    g = pressed(dpi=1000, mm=8)  # 8 mm is 315 counts
     assert g.move(-400, 20) is None
     assert g.finish() == "left" and g.finish() is None
 
@@ -155,20 +164,20 @@ def test_gesture_acts_on_release_only():
 def test_gesture_distance_follows_dpi_and_setting():
     for dpi, mm, travel, expected in [(1000, 8, 330, "down"), (4000, 8, 330, None), (4000, 8, 1300, "down"),
                                       (1000, 4, 170, "down")]:
-        g = Gesture(dpi=dpi, mm=mm)
+        g = pressed(dpi=dpi, mm=mm)
         g.move(0, travel)
         assert g.finish() == expected
 
 
 def test_still_hand_is_a_tap_and_drift_is_nothing():
-    tap, drift = Gesture(dpi=1000), Gesture(dpi=1000)
+    tap, drift = pressed(dpi=1000), pressed(dpi=1000)
     tap.move(30, -20)
     drift.move(150, 0)
     assert tap.finish() == "tap" and drift.finish() is None
 
 
 def test_slanted_swipe_counts_but_true_diagonal_does_not():
-    slanted, diagonal = Gesture(dpi=1000), Gesture(dpi=1000)
+    slanted, diagonal = pressed(dpi=1000), pressed(dpi=1000)
     slanted.move(-400, 250)
     diagonal.move(400, 380)
     assert slanted.finish() == "left" and diagonal.finish() is None
@@ -177,33 +186,51 @@ def test_slanted_swipe_counts_but_true_diagonal_does_not():
 def test_direction_comes_from_the_farthest_point_not_the_end():
     # Left 6 mm, then the hand drifts back and up before the button is let go:
     # the end point (-20, -160) leans up, but the swipe was to the left.
-    back = Gesture(dpi=1000, mm=3)
+    back = pressed(dpi=1000, mm=3)
     for dx, dy in [(-120, -10), (-120, -20), (110, -60), (110, -70)]:
         back.move(dx, dy)
     assert back.finish() == "left"
     # A jolt while letting go of the button does not change the direction either.
-    jolt = Gesture(dpi=1000, mm=3)
+    jolt = pressed(dpi=1000, mm=3)
     for dx, dy in [(0, -90), (0, -90), (-20, 60)]:
         jolt.move(dx, dy)
     assert jolt.finish() == "up"
 
 
-def test_flick_that_comes_back_past_the_start_keeps_its_direction():
-    # Recorded from an MX Master 3S at 1000 DPI: the flick arrives as one report
-    # of 11.3 mm to the left, then the hand drifts back 15.2 mm before letting go.
+def test_movement_from_before_the_press_is_left_out():
+    # Recorded from an MX Master 3S at 1000 DPI: the first report after the press
+    # holds 11.9 mm of the hand moving left into place; the swipe itself goes right.
     g = Gesture(dpi=1000, mm=3)
-    g.move(-445, -35)
-    for _ in range(26):
-        g.move(23, 1)
-    assert g.finish() == "left"
+    g.move(-469, -35)
+    for _ in range(24):
+        g.move(18, 1)
+    assert g.finish() == "right"
+
+
+def test_fast_flick_that_falls_short_takes_back_a_first_report_going_its_way():
+    # Recorded: 2.7 mm right after a first report of 2.5 mm right, at 3 mm.
+    short = Gesture(dpi=1000, mm=3)
+    short.move(98, 47)
+    short.move(106, -8)
+    assert short.finish() == "right"
+    # The same first report pointing the other way is not taken back.
+    opposite = Gesture(dpi=1000, mm=3)
+    opposite.move(-98, 47)
+    opposite.move(106, -8)
+    assert opposite.finish() is None
+    # A tap stays a tap: nothing is added to a still hand.
+    tap = Gesture(dpi=1000, mm=3)
+    tap.move(47, -4)
+    tap.move(39, 0)
+    assert tap.finish() == "tap"
 
 
 def test_gesture_describes_itself_in_mm():
-    g = Gesture(dpi=2540, mm=3)  # 100 counts per mm
+    g = pressed(dpi=2540, mm=3)  # 100 counts per mm
     g.move(-640, 0)
     g.finish()
     line = g.describe()
-    assert "peak (-6.4, +0.0) mm" in line and line.endswith("-> left")
+    assert "peak (-6.4, +0.0) mm" in line and "-> left (left out" in line
 
 
 def test_desktop_scroll_factor(tmp_path):

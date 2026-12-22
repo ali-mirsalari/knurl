@@ -65,11 +65,13 @@ class Gesture:
 
     Nothing happens while the hand moves: the action runs once, when the
     button is released. The direction comes from the farthest point the hand
-    reached, not from where it stopped. A flick usually comes back, often past
-    where it began, before the button is let go: judged by the end point, a
-    left swipe would read as right, tap or up. The mouse also tends to report
-    the press late and send the movement so far as one large first report,
-    so the speed of each stroke cannot tell a flick from its return.
+    reached, not from where it stopped, so a hand that drifts back before
+    letting go does not reverse the swipe.
+
+    The first movement report after the press is left out. The mouse sends
+    in it the movement from before the press, often many millimetres: the
+    hand moving back into place before the next swipe. Counted, it reads a
+    right swipe as left and an up swipe as down.
     The distance is measured on the desk, not in sensor counts, so a swipe
     feels the same at any DPI.
     """
@@ -80,9 +82,12 @@ class Gesture:
         self.counts_per_mm = (dpi or 1000) / 25.4
         self.distance, self.fired = max(40.0, self.counts_per_mm * mm), False
         self.slack = self.distance * TAP_SLACK_MM / mm
-        self.result = None
+        self.result, self.stale, self.before = None, True, (0, 0)
 
     def move(self, dx, dy):
+        if self.stale:  # movement from before the press
+            self.stale, self.before = False, (dx, dy)
+            return
         self.x, self.y = self.x + dx, self.y + dy
         self.moves += 1
         if self.x * self.x + self.y * self.y > self.peak[0] ** 2 + self.peak[1] ** 2:
@@ -97,7 +102,19 @@ class Gesture:
         return self.result
 
     def _decide(self):
-        px, py = self.peak
+        result = self._read(*self.peak)
+        if result is None:
+            # A very fast flick is already under way when the first report is
+            # sent. A swipe that falls just short takes that report back, but
+            # only when it points the same way, so it can never turn a swipe.
+            px, py = self.peak
+            bx, by = self.before
+            along = bx * px > 0 if abs(px) >= abs(py) else by * py > 0
+            if along:
+                result = self._read(px + bx, py + by)
+        return result
+
+    def _read(self, px, py):
         major, minor = sorted((abs(px), abs(py)), reverse=True)
         if major >= self.distance:
             if minor > major * 0.85:
@@ -113,7 +130,8 @@ class Gesture:
         return (f"peak ({mm(self.peak[0]):+.1f}, {mm(self.peak[1]):+.1f}) mm, "
                 f"end ({mm(self.x):+.1f}, {mm(self.y):+.1f}) mm, {self.moves} moves, "
                 f"{(time.monotonic() - self.start) * 1000:.0f} ms, need {mm(self.distance):.1f} mm "
-                f"-> {self.result or 'nothing'}")
+                f"-> {self.result or 'nothing'} (left out from before the press: "
+                f"{mm(self.before[0]):+.1f}, {mm(self.before[1]):+.1f} mm)")
 
 
 class Session:
