@@ -13,6 +13,8 @@ journalctl --user -u knurl --since "10 min ago" --no-pager | tail -50
 
 Say what works, what doesn’t, and how the device is connected (Bolt, Unifying or Bluetooth).
 
+For a full pass, work through [docs/HARDWARE_CHECKLIST.md](docs/HARDWARE_CHECKLIST.md) and paste the ticked list into the report.
+
 ## Reporting a bug
 
 Use the **Bug report** template: what you did, what you expected, what happened, your distribution and desktop, and the log lines above.
@@ -27,6 +29,8 @@ tools/ui-check.sh /tmp/ui    # drives the real window in a headless KWin session
 ```
 
 `tools/ui-check.sh` needs `kwin_wayland`. Look at the screenshots it saves for any change to the window.
+
+The tests also run on every push and pull request (`.github/workflows/tests.yml`). Changes to the engine, input handling or system parts should also go through the [hardware checklist](docs/HARDWARE_CHECKLIST.md) on a real device.
 
 ### Layout
 

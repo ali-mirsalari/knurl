@@ -1,0 +1,24 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            git python python-pytest python-gobject python-cairo \
+            python-evdev python-yaml gtk4 libadwaita
+      - uses: actions/checkout@v5
+      - name: Run tests
+        run: python -m pytest -q

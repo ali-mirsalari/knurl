@@ -6,6 +6,8 @@
 
 **Logitech mice and keyboards, fully configurable on Linux.**
 
+[![Tests](https://github.com/ali-mirsalari/knurl/actions/workflows/tests.yml/badge.svg)](https://github.com/ali-mirsalari/knurl/actions/workflows/tests.yml)
+
 Buttons, gestures, smooth scrolling, per-app profiles, an action ring, Easy-Switch and battery levels, in a native GTK 4 app.
 
 [Install](#install) · [Features](#features) · [Moving from Solaar or LogiOps](#moving-from-solaar-or-logiops) · [FAQ](#faq)
