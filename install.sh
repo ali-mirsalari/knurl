@@ -5,12 +5,20 @@ here=$(cd "$(dirname "$0")" && pwd)
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 bin=$HOME/.local/bin/knurl
+app=com.alimirsalari.knurl
+
+# Files installed under the earlier ID, local.knurl.
+remove_old_id() {
+    rm -f "$data/dbus-1/services/local.knurl.Agent.service" "$data/applications/local.knurl.App.desktop" \
+        "$data/icons/hicolor/scalable/apps/local.knurl.App.svg"
+}
 
 if [ "${1:-}" = --uninstall ]; then
     systemctl --user disable --now knurl.service 2>/dev/null || true
     rm -rf "$data/knurl"
-    rm -f "$bin" "$units/knurl.service" "$data/dbus-1/services/local.knurl.Agent.service" \
-        "$data/applications/local.knurl.App.desktop" "$data/icons/hicolor/scalable/apps/local.knurl.App.svg"
+    rm -f "$bin" "$units/knurl.service" "$data/dbus-1/services/$app.agent.service" \
+        "$data/applications/$app.desktop" "$data/icons/hicolor/scalable/apps/$app.svg"
+    remove_old_id
     systemctl --user daemon-reload
     echo "Removed. Your settings are still in ~/.config/knurl."
     exit 0
@@ -20,17 +28,21 @@ python3 -c 'import evdev, yaml, gi; gi.require_version("Adw", "1"); from gi.repo
     { echo "Missing packages. On Arch: python-evdev python-gobject python-yaml libadwaita" >&2; exit 1; }
 # Close an open Knurl window so it does not keep running the old code; it is reopened at the end.
 window_open=false
-if gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
-    -m org.freedesktop.DBus.NameHasOwner local.knurl.App 2>/dev/null | grep -q true; then
+has_window() {
+    gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
+        -m org.freedesktop.DBus.NameHasOwner "$1" 2>/dev/null | grep -q true
+}
+# local.knurl.App is the ID used before com.alimirsalari.knurl.
+for id in "$app" local.knurl.App; do
+    has_window "$id" || continue
     window_open=true
-    gdbus call --session -d local.knurl.App -o /local/knurl/App -m org.gtk.Actions.Activate quit '[]' '{}' \
+    gdbus call --session -d "$id" -o "/$(echo "$id" | tr . /)" -m org.gtk.Actions.Activate quit '[]' '{}' \
         >/dev/null 2>&1 || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do
-        gdbus call --session -d org.freedesktop.DBus -o /org/freedesktop/DBus \
-            -m org.freedesktop.DBus.NameHasOwner local.knurl.App 2>/dev/null | grep -q true || break
+        has_window "$id" || break
         sleep 0.5
     done
-fi
+done
 rm -rf "$data/knurl"
 mkdir -p "$data/knurl/knurl" "$(dirname "$bin")"
 cp "$here"/knurl/*.py "$data/knurl/knurl/"
@@ -43,9 +55,10 @@ printf '#!/bin/sh\nPYTHONPATH="%s" exec /usr/bin/python3 -m knurl "$@"\n' "$data
 chmod 755 "$bin"
 put() { mkdir -p "$(dirname "$2")"; sed "s|@BIN@|$bin|g" "$here/data/$1" > "$2"; }
 put knurl.service "$units/knurl.service"
-put local.knurl.Agent.service "$data/dbus-1/services/local.knurl.Agent.service"
-put local.knurl.App.desktop "$data/applications/local.knurl.App.desktop"
-put local.knurl.App.svg "$data/icons/hicolor/scalable/apps/local.knurl.App.svg"
+put $app.agent.service "$data/dbus-1/services/$app.agent.service"
+put $app.desktop "$data/applications/$app.desktop"
+put $app.svg "$data/icons/hicolor/scalable/apps/$app.svg"
+remove_old_id
 systemctl --user daemon-reload
 # Start at login: the background service and its tray icon, never the window.
 systemctl --user enable --quiet knurl.service

@@ -113,7 +113,7 @@ class Agent:
         return False
 
     def _window(self, app):
-        if not app.lower().startswith(("local.knurl", "knurl")):
+        if not app.lower().startswith((APP_ID.lower(), "knurl")):
             self.engine.submit(self.engine.set_app, app)
 
     def _desktop(self, shortcut):

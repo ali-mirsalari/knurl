@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="data/local.knurl.App.svg" width="96" alt="Knurl icon">
+<img src="data/com.alimirsalari.knurl.svg" width="96" alt="Knurl icon">
 
 # Knurl
 

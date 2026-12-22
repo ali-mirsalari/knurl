@@ -3,6 +3,6 @@ Type=Application
 Name=Knurl
 Comment=Configure Logitech mice and keyboards
 Exec=@BIN@
-Icon=local.knurl.App
+Icon=com.alimirsalari.knurl
 Categories=Settings;HardwareSettings;
 Keywords=mouse;keyboard;logitech;dpi;gesture;buttons;
