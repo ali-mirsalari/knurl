@@ -18,6 +18,9 @@ GESTURE_MM = 5.0       # default hand travel for a swipe; the user can change it
 TAP_SLACK_MM = 2.0     # a press that drifts further than this is not a tap
 THUMB_NOTCH = 12       # thumb wheel counts per scroll notch, and per action unless set
 RESCAN_SECONDS = 4
+FIRST_WAIT, RETRY_WAIT = 2.5, 0.5  # seconds to wait for an answer; button events wait meanwhile
+SLOW_ANSWER = 0.3  # seconds; a slot that keeps the engine waiting longer is asked less often
+MAX_RETRY_SECONDS = 60
 RIVALS = {"solaar": "Solaar", "solaar-tray": "Solaar", "logid": "LogiOps"}
 
 
@@ -203,6 +206,7 @@ class Engine:
     def scan(self):
         before = (self.rival, self.active, len(self.sessions))
         self.rival = self._find_rival()
+        new = []
         for path, product, name, receiver in self._find_nodes():
             if path in self.nodes:
                 continue
@@ -216,8 +220,13 @@ class Engine:
             self._failed.pop(path, None)
             self.nodes[path] = node
             node.receiver = receiver
-            for index in (range(1, 7) if receiver else [RECEIVER]):
-                self._connect(node, index)
+            node.retry = {index: (0, RESCAN_SECONDS) for index in (range(1, 7) if receiver else [RECEIVER])}
+            new.append(node)
+            if receiver and self.active and not self.rival:
+                self._guard(node.enable_notifications)
+        # While another program is in control, only look once at what is there.
+        for node in new if self.rival else list(self.nodes.values()):
+            self._find_devices(node, FIRST_WAIT if node in new else RETRY_WAIT)
         active = self.config["enabled"] and not self.rival
         if active != self.active:
             self.active = active
@@ -233,16 +242,38 @@ class Engine:
         if before != (self.rival, self.active, len(self.sessions)):
             self.on_change()
 
-    def _connect(self, node, index):
+    def _find_devices(self, node, wait):
+        """Ask every slot without a device. A device that is already awake sends no
+        connect message, so one that missed its first question must be asked again.
+
+        A receiver answers at once for a device it cannot reach. A device that lets
+        the question time out holds up the engine, so it is asked less and less often.
+        """
+        for index, (due, pause) in list(node.retry.items()):
+            if (node.path, index) in self.sessions or time.monotonic() < due:
+                continue
+            start = time.monotonic()
+            self._connect(node, index, wait)
+            if node.retry[index][0] > start:
+                continue  # refused: already put off
+            now = time.monotonic()
+            if (node.path, index) in self.sessions or now - start < SLOW_ANSWER:
+                node.retry[index] = (0, RESCAN_SECONDS)
+            else:
+                node.retry[index] = (now + pause, min(pause * 2, MAX_RETRY_SECONDS))
+
+    def _connect(self, node, index, wait=FIRST_WAIT):
         device = Device(node, index)
         try:
-            if not device.ping():
+            if not device.ping(wait):
                 return
             device.probe()
         except Offline:
             return
         except HidppError as error:
-            log.warning("Skipping device %d on %s: %s", index, node.path, error)
+            if node.retry[index][1] < MAX_RETRY_SECONDS:  # say it once, not every minute
+                log.warning("Skipping device %d on %s: %s", index, node.path, error)
+            node.retry[index] = (time.monotonic() + MAX_RETRY_SECONDS, MAX_RETRY_SECONDS)
             return
         session = Session(device)
         self.sessions[(node.path, index)] = session
@@ -369,6 +400,7 @@ class Engine:
     def _handle(self, node, packet):
         key = (node.path, packet[1])
         if packet[0] == SHORT and packet[2] == 0x41:
+            node.retry[packet[1]] = (0, RESCAN_SECONDS)
             if packet[4] & 0x40:
                 self._disconnect(key)
             elif key not in self.sessions:

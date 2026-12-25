@@ -98,8 +98,8 @@ class Device:
     def has(self, *features):
         return any(f in self.features for f in features)
 
-    def ping(self):
-        reply = self.node.request(self.index, 0, 1, b"\0\0\x5a", timeout=2.5)
+    def ping(self, timeout=2.5):
+        reply = self.node.request(self.index, 0, 1, b"\0\0\x5a", timeout=timeout)
         return reply[0] >= 2
 
     # --- discovery

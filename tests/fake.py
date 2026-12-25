@@ -13,7 +13,8 @@ NAME = b"Simulated Mouse 3000"
 
 
 class FakeMouse:
-    def __init__(self, features=None, cids=None, name=NAME, kind=3, battery_mv=3900):
+    def __init__(self, features=None, cids=None, name=NAME, kind=3, battery_mv=3900, asleep=False):
+        self.asleep = asleep
         self.features, self.cids, self.name, self.kind = features or FEATURES, cids or CIDS, name, kind
         self.battery_mv, self.fn = battery_mv, 0
         self.host, self.dev = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
@@ -33,7 +34,7 @@ class FakeMouse:
                 return
             if p[1] == 0xFF:
                 self._send(bytes((0x10,)) + p[1:7])
-            elif p[1] != 1:  # nothing paired in this slot
+            elif p[1] != 1 or self.asleep:  # nothing the receiver can reach in this slot
                 self._send(bytes((0x10, p[1], 0x8F, p[2], p[3], 0x08, 0)))
             else:
                 reply = self._reply(self.features[p[2]] if p[2] < len(self.features) else None, p[3] >> 4, p[4:])

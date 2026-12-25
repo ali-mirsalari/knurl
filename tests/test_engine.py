@@ -1,7 +1,9 @@
 import struct
 import copy
 import os
+import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,7 +11,7 @@ from fake import FakeMouse
 from knurl import config as cfg, device as d
 from knurl.actions import Runner, char_keys
 from knurl.engine import Engine, Gesture, find_rival
-from knurl.hidpp import Node, has_hidpp_reports
+from knurl.hidpp import HidppError, Node, has_hidpp_reports
 
 KEY = "01020304"
 COPY = {"type": "keys", "keys": ["KEY_COPY"]}
@@ -52,7 +54,6 @@ class Rig:
         self.sync()
 
     def sync(self):
-        import threading
         done = threading.Event()
         self.engine.submit(done.set)
         assert done.wait(5)
@@ -359,3 +360,61 @@ def test_thumb_smooth_scroll_takes_the_wheel(rig):
     for _ in range(12):
         r.mouse.event(d.THUMB, 0, 0, 1)
     wait(lambda: sum(x[1] for x in r.out.log) == 120)
+
+
+def test_mouse_missed_at_start_is_found_without_a_connect_message(tmp_path, monkeypatch):
+    monkeypatch.setattr("knurl.engine.RESCAN_SECONDS", 0.1)
+    mouse = FakeMouse(asleep=True)
+    threading.Timer(0.5, setattr, (mouse, "asleep", False)).start()
+    rig = Rig(tmp_path, mouse=mouse)  # waits until the mouse is found
+    try:
+        assert rig.device.key == KEY
+    finally:
+        rig.engine.stop()
+
+
+def test_silent_device_is_asked_less_and_less_often(tmp_path, monkeypatch):
+    clock, asked = [1000.0], []
+    monkeypatch.setattr("knurl.engine.time.monotonic", lambda: clock[0])
+    engine = Engine(tmp_path / "config.json", None, rival=lambda: None, nodes=lambda: [])
+    node = SimpleNamespace(path="/dev/fake", retry={1: (0, 4), 2: (0, 4)})
+
+    def connect(node, index, wait):
+        if index == 1:  # times out; slot 2 is refused by the receiver at once
+            asked.append(clock[0])
+            clock[0] += wait
+    engine._connect = connect
+    for _ in range(100):
+        engine._find_devices(node, 0.5)
+        clock[0] += 4
+    gaps = [b - a for a, b in zip(asked, asked[1:])]
+    assert gaps == sorted(gaps) and gaps[-1] >= 60
+    assert node.retry[2] == (0, 4)
+
+
+def test_refused_device_is_asked_again_later_and_at_once_when_it_connects(rig, monkeypatch):
+    r = rig()
+    engine, node = r.engine, next(iter(r.engine.nodes.values()))
+    probe = d.Device.probe
+
+    def busy(self):
+        raise HidppError(8)
+    monkeypatch.setattr(d.Device, "probe", busy)
+    r.mouse.link(False)
+    wait(lambda: not engine.sessions)
+    r.mouse.link(True)
+    wait(lambda: node.retry[1][0] > time.monotonic() + 50)
+    monkeypatch.setattr(d.Device, "probe", probe)
+    r.mouse.link(True)
+    wait(lambda: engine.sessions)
+
+
+def test_replugged_receiver_is_asked_for_connect_messages(rig, monkeypatch):
+    r = rig()
+    asked = []
+    monkeypatch.setattr(Node, "enable_notifications", lambda node: asked.append(node))
+    old = r.engine.nodes["/dev/fake"]
+    old.close()
+    r.engine.submit(r.engine._node_gone, old)
+    r.engine.submit(r.engine.scan)
+    wait(lambda: asked and asked[0] is not old and r.engine.sessions)
